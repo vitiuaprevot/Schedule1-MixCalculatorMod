@@ -1,6 +1,6 @@
 using MelonLoader;
 
-[assembly: MelonInfo(typeof(MixCalculator.MixCalculatorMod), "Mix Calculator", "1.1.2", "vitiuaprevot")]
+[assembly: MelonInfo(typeof(MixCalculator.MixCalculatorMod), "Mix Calculator", "1.2.0", "vitiuaprevot")]
 [assembly: MelonGame("TVGS", "Schedule I")]
 
 namespace MixCalculator

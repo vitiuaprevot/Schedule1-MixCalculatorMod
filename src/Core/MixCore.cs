@@ -64,7 +64,7 @@ namespace MixCalculator.Core
 
         private readonly IMixRules _rules;
         private readonly int _maxIngredients;
-        private readonly int _maxStates;
+        private readonly int _maxStates, _deepStates;
         private readonly Dictionary<string, float> _cheapest = new Dictionary<string, float>();
         private Dictionary<string, Node> _next = new Dictionary<string, Node>();
         private List<Node> _layer;
@@ -73,8 +73,10 @@ namespace MixCalculator.Core
         private int _nodeIndex;
         private int _ingredient;
 
-        public MixSearch(IMixRules rules, int[] start, int maxIngredients, int maxStatesPerLayer)
+        /// <param name="deepStates">How many to keep once a mix has more than 3 ingredients. The first ones are never cut shorter, or a higher limit could find less.</param>
+        public MixSearch(IMixRules rules, int[] start, int maxIngredients, int maxStatesPerLayer, int deepStates = int.MaxValue)
         {
+            _deepStates = Math.Max(1, deepStates);
             _rules = rules;
             _maxIngredients = maxIngredients;
             _maxStates = Math.Max(1, maxStatesPerLayer);
@@ -142,15 +144,16 @@ namespace MixCalculator.Core
             }
             _layer = _next.Values.ToList();
             _next = new Dictionary<string, Node>();
-            if (_layer.Count > _maxStates)
+            int most = _depth > 3 ? Math.Min(_maxStates, _deepStates) : _maxStates;
+            if (_layer.Count > most)
             {
                 Complete = false;
-                _layer = _layer.OrderByDescending(n => n.Value - n.Cost).Take(_maxStates).ToList();
+                _layer = _layer.OrderByDescending(n => n.Value - n.Cost).Take(most).ToList();
             }
         }
 
         // Order is kept on purpose: we do not assume the game ignores it.
-        private static string Key(int[] effects)
+        internal static string Key(int[] effects)
         {
             var sb = new StringBuilder(effects.Length);
             foreach (int e in effects) sb.Append((char)(e + 1));

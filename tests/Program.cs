@@ -38,8 +38,49 @@ Check("no ingredients does not crash", none.Done && none.Best.Ingredients.Length
 var bad = Run(new Losing(), new[] { 0 }, 3);
 Check("keeps the plain product when mixing loses money", bad.Best.Ingredients.Length == 0);
 
+// a higher limit must never do worse than a lower one
+var wide = new Wide();
+Check("raising the limit never finds less", new MixSearch(wide, new[] { 0 }, 6, 50, 5) is var six && Finish(six).Difference >= Finish(new MixSearch(wide, new[] { 0 }, 4, 50)).Difference);
+
+// orders
+Check("reads an order", OrderCard.Parse("Dez\t12\t1500\tcalming,foggy\tspicy") is { Name: "Dez", Amount: 12, Pay: 1500, Wanted: ["calming", "foggy"], Banned: ["spicy"] });
+Check("reads one with nothing banned", OrderCard.Parse("Dez\t12\t1500\tcalming\t") is { Banned.Length: 0 });
+Check("ignores what it can't read", OrderCard.Parse("") == null && OrderCard.Parse(null) == null && OrderCard.Parse("Dez\tx\t1\tcalming\t") == null && OrderCard.Parse("Dez\t1\t1\t\t") == null);
+bool fits = true, shortest = true, cheapest = true, honest = true;
+for (int seed = 0; seed < 150; seed++)
+{
+    var r = new Fake(4, seed); var other = new Fake(4, seed + 1);
+    bool Fits(int[] e) => e.Contains(seed % 12) && !e.Contains((seed + 5) % 12);
+    var s = new OrderSearch(new[] { new OrderSearch.Start(r, new[] { seed % 6 }, 4, Fits), new OrderSearch.Start(other, new[] { (seed + 1) % 6 }, 4, Fits) });
+    while (!s.Step(7)) { }
+    var all = Enumerable.Range(0, 2).SelectMany(p => Every(p == 0 ? r : other, new[] { (seed + p) % 6 }, 4).Where(m => Fits(m.Effects)).Select(m => (p, m))).ToList();
+    if (s.Found != all.Count > 0) { honest = false; continue; }
+    if (!s.Found) continue;
+    int least = all.Min(x => x.m.Ingredients.Length);
+    fits &= Fits(s.Best!.Effects) && MixCore.Preview(s.Which == 0 ? r : other, new[] { (seed + s.Which) % 6 }, s.Best.Ingredients).Effects.SequenceEqual(s.Best.Effects);
+    shortest &= s.Best.Ingredients.Length == least;
+    float Price(int p, MixResult m) => m.Cost + (p == 0 ? r : other).Value(new[] { (seed + p) % 6 });
+    cheapest &= Math.Abs(Price(s.Which, s.Best) - all.Where(x => x.m.Ingredients.Length == least).Min(x => Price(x.p, x.m))) < 0.001f;
+}
+Check("an order's mix has what they want and nothing they hate", fits);
+Check("with as few ingredients as possible", shortest);
+Check("and the cheapest of those", cheapest);
+Check("and it only gives up when there's none", honest);
+
 Console.WriteLine(failed == 0 ? "ALL PASSED" : failed + " FAILED");
 return failed;
+
+static MixResult Finish(MixSearch s) { while (!s.Step(9)) { } return s.Best; }
+
+static IEnumerable<MixResult> Every(IMixRules r, int[] start, int max)
+{
+    IEnumerable<int[]> mixes = new[] { Array.Empty<int>() };
+    for (int n = 0; n <= max; n++)
+    {
+        foreach (var m in mixes) yield return MixCore.Preview(r, start, m);
+        mixes = mixes.SelectMany(m => Enumerable.Range(0, r.IngredientCount).Select(i => m.Append(i).ToArray())).ToList();
+    }
+}
 
 static float Brute(IMixRules r, int[] e, int left, float cost)
 {
@@ -64,6 +105,14 @@ sealed class Fake : IMixRules
         if (o.Count < 8 && !o.Contains(add)) o.Add(add);
         return o.ToArray();
     }
+}
+// The best mix of four goes through a third step that looks like the worst.
+sealed class Wide : IMixRules
+{
+    public int IngredientCount => 3;
+    public float Cost(int i) => 1;
+    public float Value(int[] e) => e.Length == 5 && e.Skip(1).All(x => x == 9) ? 1000 : 20 - e.Count(x => x == 9);
+    public int[] Mix(int[] e, int i) => e.Length >= 6 ? e : e.Append(i == 0 ? 9 : i).ToArray();
 }
 sealed class TwoRoutes : IMixRules
 {

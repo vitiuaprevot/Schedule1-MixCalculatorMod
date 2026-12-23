@@ -25,17 +25,23 @@ namespace MixCalculator
         private ProductDefinition? _product;
         private GameRules? _rules;
         private MixSearch? _search;
+        private OrderSearch? _orderSearch;
+        private List<(ProductDefinition Product, GameRules Rules)> _starts = new List<(ProductDefinition, GameRules)>();
+        private List<OrderCard> _cards = new List<OrderCard>();
+        private OrderCard? _card;
+        private int _nextCard;
         private bool _unlockedOnly = true;
         private int _limit = 4;
         private long _memoryBefore;
         private bool _wasOpen, _built, _broken;
         private float _nextCheck;
-        private int _discovered;
+        private int _discovered, _unlocked;
 
         private GameObject? _container;
         private GameStyle _style = null!;
         private RectTransform _productPage = null!, _ingredientPage = null!, _productList = null!, _ingredientList = null!;
-        private Text _productTab = null!, _ingredientTab = null!, _status = null!, _name = null!, _mixNames = null!, _value = null!, _cost = null!, _difference = null!, _limitText = null!, _findText = null!;
+        private Text _productTab = null!, _ingredientTab = null!, _status = null!, _name = null!, _mixNames = null!, _value = null!, _cost = null!, _difference = null!, _limitText = null!, _findText = null!, _orderText = null!;
+        private RectTransform _find = null!, _orderButton = null!;
         private GameObject _productLine = null!, _ingredientLine = null!, _tick = null!;
         private Image _picture = null!;
         private readonly Image[] _slots = new Image[MaxMix];
@@ -56,6 +62,7 @@ namespace MixCalculator
             _container = container;
             _built = _wasOpen = _broken = false;
             _search = null;
+            _orderSearch = null;
         }
 
         protected override void OnDestroyed()
@@ -63,6 +70,7 @@ namespace MixCalculator
             _built = false;
             _container = null;
             _search = null;
+            _orderSearch = null;
             if (Current == this) Current = null;
             base.OnDestroyed();
         }
@@ -87,16 +95,30 @@ namespace MixCalculator
                 }
             }
             if (!_built) return;
-            if (open && !_wasOpen) Guard(Reload);
-            else if (open && _search == null && Time.unscaledTime >= _nextCheck)
+            if (open && !_wasOpen) Guard(() =>
             {
-                // something new was discovered while the phone was out, by this player or a friend
+                Reload();
+                CheckOrders();
+            });
+            else if (open && !Searching && Time.unscaledTime >= _nextCheck)
+            {
+                // something new was discovered or unlocked while the phone was out, by this player or a friend
                 _nextCheck = Time.unscaledTime + 1;
-                if (GameRules.Discovered != _discovered) Guard(Reload);
+                Guard(() =>
+                {
+                    if (GameRules.Discovered != _discovered || GameRules.Unlocked != _unlocked)
+                    {
+                        string said = _status.text;
+                        Reload();
+                        if (_rules != null && _ingredients.Count > 0) _status.text = said;
+                    }
+                    CheckOrders();
+                });
             }
             if (!open && _wasOpen) StopSearch("");
             _wasOpen = open;
             if (open && _search != null) Guard(ContinueSearch);
+            if (open && _orderSearch != null) Guard(ContinueOrder);
         }
 
         // ---- building the screen (1201 x 655, same as the game's apps) ----
@@ -168,9 +190,14 @@ namespace MixCalculator
             _style.Paint(tick, Green, "Tick");
             _tick = tick.gameObject;
 
-            RectTransform find = Area("Find", side, 15, 530, 361, 50);
-            Click(find.gameObject, _style.Rounded(find, Color.white, 20, true), Blue, Rgb(0x54A5E2), Rgb(0x4287BB), () => Guard(ToggleSearch));
-            _findText = _style.Write(Fill("Text", find), "Find best mix", 18, Color.white, TextAnchor.MiddleCenter, true);
+            _find = Area("Find", side, 15, 530, 361, 50);
+            Click(_find.gameObject, _style.Rounded(_find, Color.white, 20, true), Blue, Rgb(0x54A5E2), Rgb(0x4287BB), () => Guard(ToggleSearch));
+            _findText = _style.Write(Fill("Text", _find), "Find best mix", 18, Color.white, TextAnchor.MiddleCenter, true);
+            // only there while a VIP client is waiting for something
+            _orderButton = Area("Order", side, 200, 530, 176, 50);
+            Click(_orderButton.gameObject, _style.Rounded(_orderButton, Color.white, 20, true), Rgb(0x2F8F57), Rgb(0x3AA868), Rgb(0x26774A), () => Guard(ToggleOrder));
+            _orderText = _style.Write(Fill("Text", _orderButton, 6), "", 18, Color.white, TextAnchor.MiddleCenter, true, 11);
+            _orderButton.gameObject.SetActive(false);
 
             SetLimit(_limit);
             _tick.SetActive(_unlockedOnly);
@@ -221,6 +248,7 @@ namespace MixCalculator
             List<string> mixIds = _mix.Where(i => i < _ingredients.Count).Select(i => _ingredients[i].ID).ToList();
 
             _discovered = GameRules.Discovered;
+            _unlocked = GameRules.Unlocked;
             List<ProductDefinition> products = GameRules.LoadProducts(_unlockedOnly);
             _ingredients = GameRules.LoadIngredients(_unlockedOnly);
             _mix.Clear();
@@ -277,7 +305,7 @@ namespace MixCalculator
 
         private void AddIngredient(int index)
         {
-            if (_mix.Count >= MaxMix) StopSearch($"Your mix is full ({MaxMix} ingredients)");
+            if (_mix.Count >= MaxMix) _status.text = $"Your mix is full ({MaxMix} ingredients)";
             else ChangeMix(() => _mix.Add(index));
         }
 
@@ -290,9 +318,12 @@ namespace MixCalculator
 
         private void SetLimit(int limit)
         {
+            limit = Math.Clamp(limit, 1, MaxMix);
+            _limitText.text = limit.ToString();
+            if (limit == _limit) return;
+            _limit = limit;
             StopSearch("");
-            _limit = Math.Clamp(limit, 1, MaxMix);
-            _limitText.text = _limit.ToString();
+            if (_rules != null) Show();
         }
 
         private void ToggleUnlocked()
@@ -311,10 +342,15 @@ namespace MixCalculator
                 StopSearch("Search stopped");
                 return;
             }
-            if (_rules == null || _ingredients.Count == 0) return;
+            StopSearch("");
+            if (_rules == null || _ingredients.Count == 0)
+            {
+                _status.text = _product == null ? "No products discovered yet" : _ingredients.Count == 0 ? "No ingredients unlocked yet" : "Couldn't read the game's mixing data. Pick a product to try again.";
+                return;
+            }
             // Up to 4 ingredients nothing is likely to be skipped. Deeper searches keep the most promising mixes.
             _memoryBefore = MemoryMb();
-            _search = new MixSearch(_rules, _rules.Start, _limit, _limit <= 4 ? 5000 : 2000);
+            _search = new MixSearch(_rules, _rules.Start, _limit, 5000, 2000);
             _findText.text = "Stop";
             _status.text = "Searching...";
         }
@@ -342,10 +378,76 @@ namespace MixCalculator
                 StopSearch("Kept your mix, because nothing better was found");
                 return;
             }
-            StopSearch(best.Ingredients.Length == 0 ? "No mix beats selling it plain"
+            StopSearch(best.Ingredients.Length == 0 ? complete ? "No mix beats selling it plain" : "Found nothing better than selling it plain (not every mix was checked)"
                 : complete ? $"Best mix with up to {Count(_limit)}" : $"Best found with up to {Count(_limit)} (not every mix was checked)");
             _mix.Clear();
             _mix.AddRange(best.Ingredients);
+            Show();
+        }
+
+        private bool Searching => _search != null || _orderSearch != null;
+
+        // ---- a client's order ----
+
+        /// <summary>Shows the button while the VIP Orders mod has a client waiting.</summary>
+        private void CheckOrders()
+        {
+            List<OrderCard> cards = OrderBoard.Cards();
+            string Text(IEnumerable<OrderCard> all) => string.Join(";", all.Select(c => $"{c.Name} {c.Amount} {c.Pay} {string.Join(",", c.Wanted)} {string.Join(",", c.Banned)}"));
+            if (Text(cards) == Text(_cards)) return;
+            _cards = cards;
+            _nextCard = 0;
+            _orderButton.gameObject.SetActive(cards.Count > 0);
+            _find.sizeDelta = new Vector2(cards.Count > 0 ? 176 : 361, 50);
+            NameOrder();
+            if (cards.Count > 0 && _status.text == "") _status.text = Wants(cards[0]);
+        }
+
+        private void NameOrder() => _orderText.text = _cards.Count == 0 ? "" : $"For {_cards[_nextCard % _cards.Count].Name}'s order";
+
+        private static string Wants(OrderCard c) => $"{c.Name} wants {c.Amount} x {string.Join(" + ", c.Wanted.Select(GameRules.NameOf))}"
+            + string.Concat(c.Banned.Select(b => ", no " + GameRules.NameOf(b)));
+
+        private void ToggleOrder()
+        {
+            if (_orderSearch != null)
+            {
+                StopSearch("Search stopped");
+                return;
+            }
+            if (_cards.Count == 0) return;
+            StopSearch("");
+            OrderCard card = _card = _cards[_nextCard++ % _cards.Count];
+            // a mix you already know is a fine place to start too, but there can be a lot of them
+            _starts = GameRules.LoadProducts(_unlockedOnly).Select(p => (p, new GameRules(p, _ingredients))).ToList();
+            _orderSearch = new OrderSearch(_starts.Select(s => new OrderSearch.Start(s.Rules, s.Rules.Start, s.Product.Recipes != null && s.Product.Recipes.Count > 0 ? Math.Min(_limit, 2) : _limit,
+                effects => s.Rules.Fits(effects, card))).ToList());
+            _orderText.text = "Stop";
+            _status.text = $"Looking for {card.Name}'s mix...";
+        }
+
+        private void ContinueOrder()
+        {
+            OrderSearch search = _orderSearch!;
+            OrderCard card = _card!;
+            var time = Stopwatch.StartNew();
+            while (!search.Done && time.Elapsed.TotalMilliseconds < SearchMsPerFrame) search.Step(20);
+            if (!search.Done)
+            {
+                _status.text = $"Looking for {card.Name}'s mix... {Count(search.Depth + 1)}";
+                return;
+            }
+            if (search.Best is not { } best)
+            {
+                StopSearch(_limit < MaxMix ? $"No mix for {card.Name} with up to {Count(_limit)}. Tap + to try more." : $"Found no mix for {card.Name}");
+                return;
+            }
+            (_product, _rules) = _starts[search.Which];
+            _mix.Clear();
+            _mix.AddRange(best.Ingredients);
+            string pay = card.Pay.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+            StopSearch(best.Ingredients.Length == 0 ? $"{card.Name} takes {_product.Name} as it is: {card.Amount} for ${pay}"
+                : $"For {card.Name}: mix this into {_product.Name}. {card.Amount} for ${pay}");
             Show();
         }
 
@@ -360,7 +462,10 @@ namespace MixCalculator
         private void StopSearch(string status)
         {
             _search = null;
+            _orderSearch = null;
+            _starts = new List<(ProductDefinition, GameRules)>();
             _findText.text = "Find best mix";
+            NameOrder();
             _status.text = status;
         }
 

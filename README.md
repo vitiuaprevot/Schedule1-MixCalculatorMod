@@ -8,6 +8,7 @@ This is an unofficial fan-made mod. It isn't made or supported by the game's dev
 
 - **Try a mix:** pick a product, tap ingredients, and see the effects, sell price and ingredient cost right away.
 - **Find best mix:** searches for the mix with the biggest gap between sell price and ingredient cost, using up to 4 ingredients, or up to 8 if you raise the limit with the **+** button. If a mix you made yourself is better, it keeps yours.
+- **Mix for a VIP order:** with [VIP Orders](https://github.com/vitiuaprevot/Schedule1-VIPOrdersMod) 0.13.0 or later installed too, a green button shows up next to **Find best mix** when a client wants something. Tap it, and the app looks for the recipe with the fewest ingredients they'll take. With several clients, tap again for the next one.
 - **Only what you've unlocked:** shows the products and ingredients you have unlocked. You can turn this off.
 - **Real numbers:** effects and prices come from the game's own mixing and pricing functions.
 - **Doesn't touch your save:** it only reads information from the game.
@@ -28,9 +29,9 @@ To uninstall, close the game and delete `MixCalculator.dll` from `Mods`.
 ## Good to know
 
 - Money is per unit, and doesn't include what the base product cost you.
-- Searches with more than 4 ingredients skip weaker mixes to save time. The app then says "Best found so far".
+- Searches with more than 4 ingredients skip weaker mixes to save time. The app then says that not every mix was checked.
 - Made for game version 0.4.7f12. A game update can break it.
-- Co-op hasn't been tested.
+- Co-op hasn't been tested with two real players.
 
 ## Build it yourself
 

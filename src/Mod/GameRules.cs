@@ -19,6 +19,7 @@ namespace MixCalculator
         private readonly EDrugType _drug;
         private readonly float _basePrice;
         private readonly List<Effect> _effects = new List<Effect>();
+        private readonly List<string> _names = new List<string>();
         private readonly Dictionary<IntPtr, int> _effectIds = new Dictionary<IntPtr, int>();
         private readonly EffectList _scratch = new EffectList();
         private readonly Effect[] _ingredientEffects;
@@ -38,6 +39,9 @@ namespace MixCalculator
         /// <summary>How many products the players know. Goes up with every new one.</summary>
         public static int Discovered => ProductManager.DiscoveredProducts.Count;
 
+        /// <summary>How many ingredients the players can buy. Goes up with their rank.</summary>
+        public static int Unlocked => LoadIngredients(true).Count;
+
         public IReadOnlyList<PropertyItemDefinition> Ingredients { get; }
         public int[] Start { get; }
         public int IngredientCount => _costs.Length;
@@ -50,6 +54,39 @@ namespace MixCalculator
 
         public Effect EffectOf(int id) => _effects[id];
 
+        /// <summary>Whether a client takes these effects: everything they want and nothing they hate.</summary>
+        public bool Fits(int[] effects, OrderCard order)
+        {
+            int found = 0;
+            foreach (int e in effects)
+            {
+                string name = _names[e];
+                if (Array.IndexOf(order.Banned, name) >= 0) return false;
+                if (Array.IndexOf(order.Wanted, name) >= 0) found++;
+            }
+            return found == order.Wanted.Length;
+        }
+
+        /// <summary>An effect's name on screen.</summary>
+        public static string NameOf(string effectId)
+        {
+            var products = ProductManager.Instance.AllProducts;
+            for (int i = 0; i < products.Count; i++)
+                if (products[i] != null && NameIn(products[i].Properties, effectId) is { } name) return name;
+            var items = ProductManager.Instance.ValidMixIngredients;
+            for (int i = 0; i < items.Count; i++)
+                if (items[i] != null && NameIn(items[i].Properties, effectId) is { } name) return name;
+            return effectId;
+        }
+
+        private static string? NameIn(EffectList? effects, string id)
+        {
+            if (effects != null)
+                foreach (Effect e in effects)
+                    if (e.ID == id) return e.Name;
+            return null;
+        }
+
         public int[] Ids(EffectList list)
         {
             var ids = new int[list.Count];
@@ -60,6 +97,7 @@ namespace MixCalculator
                 {
                     id = _effects.Count;
                     _effects.Add(e);
+                    _names.Add(e.ID);
                     _effectIds[e.Pointer] = id;
                 }
                 ids[i] = id;
