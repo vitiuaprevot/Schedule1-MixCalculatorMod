@@ -29,6 +29,8 @@ namespace MixCalculator
         private int _limit = 4;
         private long _memoryBefore;
         private bool _wasOpen, _built, _broken;
+        private float _nextCheck;
+        private int _discovered;
 
         private GameObject? _container;
         private GameStyle _style = null!;
@@ -52,6 +54,8 @@ namespace MixCalculator
         {
             Current = this;
             _container = container;
+            _built = _wasOpen = _broken = false;
+            _search = null;
         }
 
         protected override void OnDestroyed()
@@ -84,6 +88,12 @@ namespace MixCalculator
             }
             if (!_built) return;
             if (open && !_wasOpen) Guard(Reload);
+            else if (open && _search == null && Time.unscaledTime >= _nextCheck)
+            {
+                // something new was discovered while the phone was out, by this player or a friend
+                _nextCheck = Time.unscaledTime + 1;
+                if (GameRules.Discovered != _discovered) Guard(Reload);
+            }
             if (!open && _wasOpen) StopSearch("");
             _wasOpen = open;
             if (open && _search != null) Guard(ContinueSearch);
@@ -210,6 +220,7 @@ namespace MixCalculator
             string? productId = _product != null ? _product.ID : null;
             List<string> mixIds = _mix.Where(i => i < _ingredients.Count).Select(i => _ingredients[i].ID).ToList();
 
+            _discovered = GameRules.Discovered;
             List<ProductDefinition> products = GameRules.LoadProducts(_unlockedOnly);
             _ingredients = GameRules.LoadIngredients(_unlockedOnly);
             _mix.Clear();
@@ -245,8 +256,6 @@ namespace MixCalculator
 
             _rules = _product != null ? new GameRules(_product, _ingredients) : null;
             Show();
-            if (_product == null) _status.text = "No products discovered yet";
-            else if (_ingredients.Count == 0) _status.text = "No ingredients unlocked yet";
         }
 
         private static (string, Color) TypeStyle(EDrugType type) => type switch
@@ -328,17 +337,19 @@ namespace MixCalculator
             long peak = MemoryMb();
             GC.Collect();
             Logger.Msg($"Search finished. Game memory: {_memoryBefore} MB before, {peak} MB after, {MemoryMb()} MB cleaned up");
-            if (_rules != null && _mix.Count > _limit && MixCore.Preview(_rules, _rules.Start, _mix).Difference > best.Difference)
+            if (_rules != null && _mix.Count > 0 && MixCore.Preview(_rules, _rules.Start, _mix).Difference > best.Difference + 0.01f)
             {
-                StopSearch($"Kept your mix. It beats the best one found with {_limit} ingredients");
+                StopSearch("Kept your mix, because nothing better was found");
                 return;
             }
             StopSearch(best.Ingredients.Length == 0 ? "No mix beats selling it plain"
-                : complete ? "Best mix found" : "Best found so far (not every mix was checked)");
+                : complete ? $"Best mix with up to {Count(_limit)}" : $"Best found with up to {Count(_limit)} (not every mix was checked)");
             _mix.Clear();
             _mix.AddRange(best.Ingredients);
             Show();
         }
+
+        private static string Count(int ingredients) => ingredients == 1 ? "1 ingredient" : $"{ingredients} ingredients";
 
         private static long MemoryMb()
         {
@@ -366,6 +377,8 @@ namespace MixCalculator
             _mixNames.text = _mix.Count == 0 ? "Empty. Add some from the Ingredients tab."
                 : string.Join(" + ", _mix.Select(i => _ingredients[i].Name));
 
+            if (_product == null) _status.text = "No products discovered yet";
+            else if (_ingredients.Count == 0) _status.text = "No ingredients unlocked yet";
             if (_rules == null)
             {
                 ClearNumbers();

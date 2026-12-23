@@ -35,6 +35,9 @@ namespace MixCalculator
             Start = Ids(product.Properties);
         }
 
+        /// <summary>How many products the players know. Goes up with every new one.</summary>
+        public static int Discovered => ProductManager.DiscoveredProducts.Count;
+
         public IReadOnlyList<PropertyItemDefinition> Ingredients { get; }
         public int[] Start { get; }
         public int IngredientCount => _costs.Length;

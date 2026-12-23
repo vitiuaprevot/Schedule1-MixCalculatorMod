@@ -7,7 +7,7 @@ This is an unofficial fan-made mod. It isn't made or supported by the game's dev
 ## What it does
 
 - **Try a mix:** pick a product, tap ingredients, and see the effects, sell price and ingredient cost right away.
-- **Find best mix:** searches for the mix with the biggest gap between sell price and ingredient cost, using up to 8 ingredients.
+- **Find best mix:** searches for the mix with the biggest gap between sell price and ingredient cost, using up to 4 ingredients, or up to 8 if you raise the limit with the **+** button. If a mix you made yourself is better, it keeps yours.
 - **Only what you've unlocked:** shows the products and ingredients you have unlocked. You can turn this off.
 - **Real numbers:** effects and prices come from the game's own mixing and pricing functions.
 - **Doesn't touch your save:** it only reads information from the game.
