@@ -33,6 +33,10 @@ To uninstall, close the game and delete `MixCalculator.dll` from `Mods`.
 - Tested with game version 0.4.8f10. A game update can break it.
 - Co-op hasn't been tested with two real players.
 
+## What changed
+
+- **1.2.1:** the bold text uses the game's own font again.
+
 ## Build it yourself
 
 You need a recent .NET SDK, the .NET 6 runtime, and the game with MelonLoader and S1API installed. Start the game once first, so MelonLoader can create the files the build needs.

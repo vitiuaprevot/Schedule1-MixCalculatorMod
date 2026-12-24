@@ -26,6 +26,13 @@ namespace MixCalculator
                 if (_normal == null && font.name == "OpenSans-SemiBold") _normal = font;
                 if (_bold != null && _normal != null) break;
             }
+            // Not every version of the game has them in its apps.
+            if (_bold == null || _normal == null)
+                foreach (Font font in Resources.FindObjectsOfTypeAll<Font>())
+                {
+                    if (_bold == null && font.name == "OpenSans-Bold") _bold = font;
+                    if (_normal == null && font.name == "OpenSans-SemiBold") _normal = font;
+                }
             foreach (Image image in apps.GetComponentsInChildren<Image>(true))
             {
                 Sprite sprite = image.sprite;
@@ -78,7 +85,8 @@ namespace MixCalculator
         public Text Write(RectTransform rt, string content, int size, Color color, TextAnchor anchor = TextAnchor.MiddleLeft, bool bold = false, int minSize = 0)
         {
             var text = rt.gameObject.AddComponent<Text>();
-            Font? font = bold ? _bold : _normal;
+            Font? font = bold && _bold != null ? _bold : _normal;
+            if (bold && _bold == null) text.fontStyle = FontStyle.Bold;
             text.font = font != null ? font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             text.text = content;
             text.fontSize = size;
