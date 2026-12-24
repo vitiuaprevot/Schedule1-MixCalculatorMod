@@ -18,7 +18,7 @@ This is an unofficial fan-made mod. It isn't made or supported by the game's dev
 You need the normal Steam version of the game (not the `alternate` beta branch).
 
 1. Install [MelonLoader](https://github.com/LavaGang/MelonLoader/releases). Version 0.7.3 is the one this was tested with.
-2. Install [S1API (Forked)](https://github.com/ifBars/S1API/releases) by copying its `Mods` and `Plugins` folders into your Schedule I folder. Tested with 3.2.5.
+2. Install [S1API (Forked)](https://github.com/ifBars/S1API/releases) **3.3.0-beta.3** (it's marked as a pre-release) by copying its `Mods`, `Plugins` and `UserLibs` folders into your Schedule I folder. Game version 0.4.8 needs this one: with older versions the game closes while it starts.
 3. Download [`MixCalculator.dll`](download/MixCalculator.dll) and put it in the `Mods` folder inside your Schedule I folder.
 4. Start the game, load a save, and open **Mix Calc** on your phone.
 
@@ -30,7 +30,7 @@ To uninstall, close the game and delete `MixCalculator.dll` from `Mods`.
 
 - Money is per unit, and doesn't include what the base product cost you.
 - Searches with more than 4 ingredients skip weaker mixes to save time. The app then says that not every mix was checked.
-- Made for game version 0.4.7f12. A game update can break it.
+- Tested with game version 0.4.8f10. A game update can break it.
 - Co-op hasn't been tested with two real players.
 
 ## Build it yourself
